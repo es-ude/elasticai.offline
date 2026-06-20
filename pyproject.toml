@@ -70,7 +70,7 @@ build-backend = "hatchling.build"
 [tool.coverage.run]
 source = ["elasticai"]
 relative_files = true
-omit = ["**/*_test.py", "**/template/*.py", "**/plot_*.py", "**/player/*", "**/pyspice_*.py"]
+omit = ["**/*_test.py", "**/template/*.py", "**/plot_*.py", "**/pyspice_*.py"]
 
 [tool.coverage.report]
 exclude_lines = [
@@ -97,6 +97,10 @@ only-packages = true
 
 [tool.pytest]
 addopts = ["--import-mode=importlib"]
+filterwarnings = [
+  "ignore:`torch.jit.script` is deprecated:FutureWarning",
+  "ignore:invalid escape sequence '\\\\\\*':SyntaxWarning",
+]
 markers = [
   "init: Funcs to init the project (not working in CI)",
   "plot: a test with generating a plot (ignored in CI)",
@@ -107,7 +111,6 @@ python_files = ["*_test.py"]
 pythonpath = ["."]
 testpaths = [
   "elasticai/offline/*",
-  # "elasticai/player/*",
 ]
 
 [tool.ruff]

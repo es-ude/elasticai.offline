@@ -4,13 +4,18 @@ from glob import glob
 from logging import Logger, getLogger
 from os.path import basename, dirname, exists, join
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
+from elasticai.preprocessor import DataTransient
 from scipy.signal import resample_poly
 
 from elasticai.offline import get_path_to_project
 from elasticai.offline.data_call.owncloud_handler import OwnCloudDownloader
 from elasticai.offline.data_format.csv import CsvHandler
+
+if TYPE_CHECKING:
+    from elasticai.offline.data_play.output_devices import ReplaySettings
 
 
 @dataclass
@@ -224,6 +229,29 @@ class ControllerData:
         :return:    Class DataHandler with raw data and meta information
         """
         return self._raw_data
+
+    def do_replay(self, settings: "ReplaySettings") -> DataTransient:
+        """Replay the current data (after do_call / do_cut / do_resample) on a target hardware: the data is
+        scaled and translated into the format of the target, a file is written (Mxo4Csv, PlayerSd) or the signal
+        is played on the sound card. PlayerNumpy only returns the data.
+
+        Args:
+            settings (ReplaySettings): Target, scaling and channel mapping (see elasticai.offline.data_play)
+
+        Returns:
+            DataTransient: Translated data, the format depends on the target (see DataTranslator.translate)
+
+        Raises:
+            ValueError: If the sampling rate of the data exceeds the maximum rate of the hardware
+        """
+        from elasticai.offline.data_play.data_translation import DataTranslator
+
+        data = self._raw_data
+        transient = DataTransient(
+            data=np.array(data.data_raw, copy=True),
+            sampling_rate=data.fs_used if data.fs_used else data.fs_orig,
+        )
+        return DataTranslator(settings).replay(transient)
 
     def __get_data_available_local(self, path_ref: str, folder_name: str, data_type: str) -> str:
         """Function for getting the path to file from remote
