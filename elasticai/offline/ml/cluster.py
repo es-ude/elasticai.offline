@@ -274,6 +274,7 @@ class Clustering:
             min_samples=5,  # conservativeness of the density estimate
             metric="euclidean",
             cluster_selection_method="eom",
+            copy=True,  # explicit value, the default changes in scikit-learn 1.10 (FutureWarning)
         ).fit(X=features)
         return self._cluster.labels_
 

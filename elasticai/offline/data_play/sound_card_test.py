@@ -2,9 +2,19 @@ import unittest
 
 import numpy as np
 
-from elasticai.player.devices.sound_card import TranslatorSoundCard
+from elasticai.offline.data_play.sound_card import TranslatorSoundCard
 
 
+def _has_audio_device() -> bool:
+    try:
+        import soundcard as sc
+
+        return len(sc.all_speakers()) > 0 and len(sc.all_microphones()) > 0
+    except Exception:
+        return False
+
+
+@unittest.skipUnless(_has_audio_device(), "no audio device available")
 class TestTranslatorSoundcard(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

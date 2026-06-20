@@ -1,14 +1,23 @@
+from typing import Any
+
 import numpy as np
-import soundcard as sc
 
 from elasticai.offline.plot_helper import get_plot_color
+
+
+def _soundcard():
+    """Import the soundcard library on first use: the import already connects to the audio server
+    and fails on systems without one (e.g. CI)"""
+    import soundcard
+
+    return soundcard
 
 
 class TranslatorSoundCard:
     __audio_name: str
     __samp_rate: int
-    __mic = None
-    __snd = None
+    __mic: Any = None
+    __snd: Any = None
 
     def __init__(self, name: str = "", samp_rate: float = 44.1e3) -> None:
         """Class for Getting and Pushing audio signals into a sound card
@@ -42,17 +51,17 @@ class TranslatorSoundCard:
     @property
     def get_list_available_speaker(self) -> list:
         """Getting a list with all available speaker devices"""
-        return sc.all_speakers()
+        return _soundcard().all_speakers()
 
     @property
     def get_list_available_microphones(self) -> list:
         """Getting a list with all available microphone devices"""
-        return sc.all_microphones()
+        return _soundcard().all_microphones()
 
     def get_speaker(self):
         """Returning the used speaker device"""
         if self.__audio_name == "":
-            self.__snd = sc.default_speaker()
+            self.__snd = _soundcard().default_speaker()
         else:
             raise NotImplementedError
         return self.__snd
@@ -60,7 +69,7 @@ class TranslatorSoundCard:
     def get_microphone(self):
         """Returning the used microphone device"""
         if self.__audio_name == "":
-            self.__mic = sc.default_microphone()
+            self.__mic = _soundcard().default_microphone()
         else:
             raise NotImplementedError
         return self.__mic
@@ -128,7 +137,7 @@ class TranslatorSoundCard:
 
         plt.xlabel("Time (s)")
         plt.ylabel("Amplitude")
-        plt.xlim([0, time[-1]])
+        plt.xlim((0.0, float(time[-1])))
         plt.grid(True)
 
         plt.legend()

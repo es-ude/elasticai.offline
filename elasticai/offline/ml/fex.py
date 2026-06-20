@@ -218,7 +218,7 @@ class FeatureExtraction:
         if not hasattr(self._model, "transform"):
             raise TypeError("The stored model does not provide a transform(...) method.")
 
-        return self._model.transform(frame_in)  # ty: ignore[call-non-callable]
+        return self._model.transform(frame_in)  # ty: ignore
 
     def load_state(self, state_to_load, fe_method_name: str):
         """Load a fitted model into the class. If a different model has been fitted before, erase_state()

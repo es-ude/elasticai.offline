@@ -1,3 +1,4 @@
+import numpy as np
 from scipy.io import loadmat
 
 from elasticai.offline.data_call.call_handler import ControllerData, SettingsData
@@ -78,4 +79,18 @@ class DataLoader(ControllerData):
             rawdata=loaded_data["data"][0],
             evnt_pos=[loaded_data["spike_times"][0][0][0] - int(-0.5e-6 * fs_used)],
             evnt_id=[loaded_data["spike_class"][0][0][0] - 1],
+        )
+
+    def __load_synthetic_sine(self) -> None:
+        """Loading a synthetic sine wave (15 Hz, amplitude 1, 2 s at 1 kHz) for testing replay hardware"""
+        fs_used = 1000.0
+        time = np.arange(int(2 * fs_used)) / fs_used
+        self._load_rawdata_into_pipeline(
+            elec_type="synthetic_sine",
+            dataset_name="SineWave_Test",
+            file_name="SineWave_Test",
+            fs_orig=fs_used,
+            elec_orn=[0],
+            rawdata=np.sin(2 * np.pi * 15.0 * time),
+            scale_data=1.0,
         )
