@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from dataclasses import replace
 
 import joblib
 import numpy as np
@@ -8,12 +9,19 @@ from sklearn.decomposition import PCA
 from sklearn.manifold import TSNE
 from umap import UMAP
 
-from .fex import FeatureExtraction, SettingsFeature
+from .fex import (
+    DefaultSettingsFeature,
+    FeatureExtraction,
+    FeatureTargets,
+    SettingsFeature,
+    SettingsTSNE,
+    SettingsUMAP,
+)
 
 
 class FeatExtractionTest(unittest.TestCase):
     def setUp(self):
-        self.settings = SettingsFeature(num_features=3)
+        self.settings = replace(DefaultSettingsFeature, num_features=3, method="pca_full")
         self.dut = FeatureExtraction(settings=self.settings)
 
         # Create dummy data: 20 samples, 50 features
@@ -21,143 +29,185 @@ class FeatExtractionTest(unittest.TestCase):
         rng = np.random.default_rng(42)
         self.dummy_frames = rng.random((20, 50))
 
-    def test_pdac_min_max(self):
-        """Test PDAC functions using one simple frame."""
-        simple_frame = np.array([[2, 4, 1, 3, 5]])
+    def _build(self, **changes) -> FeatureExtraction:
+        """Build a FeatureExtraction with modified default settings."""
+        return FeatureExtraction(settings=replace(DefaultSettingsFeature, **changes))
 
-        # PDAC MIN
-        expected_min = np.array([[4, 6, 5, 1]])
-        out_min = self.dut.pdac_min(simple_frame)
-        np.testing.assert_array_equal(out_min, expected_min)
+    def _build_tsne(self, num_features: int = 3, **tsne_params) -> FeatureExtraction:
+        """Build a t-SNE FeatureExtraction; perplexity must be smaller than the 20 dummy samples."""
+        tsne_params.setdefault("perplexity", 5.0)
+        return self._build(num_features=num_features, method="tsne", params=SettingsTSNE(**tsne_params))
 
-        # PDAC MAX
-        expected_max = np.array([[10, 0, 5, 1]])
-        out_max = self.dut.pdac_max(simple_frame)
-        np.testing.assert_array_equal(out_max, expected_max)
+    # --- settings
+    def test_settings_default(self):
+        self.assertEqual(DefaultSettingsFeature.num_features, 3)
+        self.assertIs(DefaultSettingsFeature.method, FeatureTargets.PcaFull)
+        self.assertEqual(DefaultSettingsFeature.random_state, 42)
 
-    def test_pca_full_shape(self):
-        """Test output shape of fit_transform_pca_full."""
-        out_full = self.dut.fit_transform_pca_full(self.dummy_frames)
+    def test_settings_params_must_match_method(self):
+        for method, params in [
+            ("umap", SettingsTSNE()),
+            ("tsne", SettingsUMAP()),
+            ("pca_full", SettingsUMAP()),
+            ("ica", SettingsTSNE()),
+            ("pdac_min", SettingsUMAP()),
+        ]:
+            with self.subTest(method=method):
+                with self.assertRaisesRegex(ValueError, "requires params of type"):
+                    SettingsFeature(num_features=3, method=method, random_state=42, params=params)  # ty: ignore[invalid-argument-type]
 
-        self.assertEqual(out_full.shape, (20, 3))
-        self.assertTrue(self.dut.is_state_available)
-        self.assertEqual(self.dut.fe_method, "pca_full")
-
-    def test_pca_custom_shape(self):
-        """Test output shape of fit_transform_pca_custom."""
-        out_custom = self.dut.fit_transform_pca_custom(
-            self.dummy_frames,
-            svd_solver_mode="randomized",
-            random_state=42,
+    def test_settings_params_matching_method(self):
+        SettingsFeature(
+            num_features=3, method="umap", random_state=42, params=SettingsUMAP(n_neighbors=5)
+        )
+        SettingsFeature(
+            num_features=3, method="tsne", random_state=42, params=SettingsTSNE(perplexity=5.0)
         )
 
-        self.assertEqual(out_custom.shape, (20, 3))
-        self.assertTrue(self.dut.is_state_available)
-        self.assertEqual(self.dut.fe_method, "pca_randomized")
-
-    def test_umap_shape(self):
-        """Test output shape of fit_transform_umap."""
-        out_umap = self.dut.fit_transform_umap(self.dummy_frames)
-
-        self.assertEqual(out_umap.shape, (20, 3))
-        self.assertTrue(self.dut.is_state_available)
-        self.assertEqual(self.dut.fe_method, "umap")
-
-    def test_ica_shape(self):
-        """Test output shape of fit_transform_ica."""
-        out_ica = self.dut.fit_transform_ica(self.dummy_frames)
-
-        self.assertEqual(out_ica.shape, (20, 3))
-        self.assertTrue(self.dut.is_state_available)
-        self.assertEqual(self.dut.fe_method, "ica")
-
-    def test_tsne_shape(self):
-        """Test output shape of fit_transform_tsne."""
-        out_tsne = self.dut.fit_transform_tsne(
-            self.dummy_frames,
-            perplexity=5.0,
-            random_state=42,
+    def test_settings_params_defaults(self):
+        self.assertEqual(SettingsUMAP(), SettingsUMAP(n_neighbors=15, min_dist=0.1, n_jobs=1))
+        self.assertEqual(
+            SettingsTSNE(),
+            SettingsTSNE(perplexity=30.0, learning_rate="auto", init="pca", method="auto", n_jobs=1),
         )
 
-        self.assertEqual(out_tsne.shape, (20, 3))
-        self.assertTrue(self.dut.is_state_available)
-        self.assertEqual(self.dut.fe_method, "tsne")
+    def test_settings_string_is_converted_to_enum(self):
+        settings = SettingsFeature(num_features=3, method="umap", random_state=42)  # ty: ignore[invalid-argument-type]
+        self.assertIs(settings.method, FeatureTargets.Umap)
 
+    def test_settings_string_is_case_insensitive(self):
+        for text in ["UMAP", "Umap", "umap"]:
+            with self.subTest(text=text):
+                settings = SettingsFeature(num_features=3, method=text, random_state=42)  # ty: ignore[invalid-argument-type]
+                self.assertIs(settings.method, FeatureTargets.Umap)
+        settings = SettingsFeature(num_features=3, method="PCA_Full", random_state=42)  # ty: ignore[invalid-argument-type]
+        self.assertIs(settings.method, FeatureTargets.PcaFull)
+
+    def test_enum_value_is_stored_as_fe_method(self):
+        self.assertIs(FeatureTargets("pca_arpack"), FeatureTargets.PcaArpack)
+        dut = self._build(method=FeatureTargets.PcaArpack)
+        dut.fit(self.dummy_frames)
+        self.assertEqual(dut.fe_method, "pca_arpack")
+
+    def test_settings_unknown_method(self):
+        with self.assertRaisesRegex(ValueError, "Unknown feature extraction method"):
+            SettingsFeature(num_features=3, method="unknown", random_state=42)  # ty: ignore[invalid-argument-type]
+
+    # --- PDAC (stateless)
+    def test_pdac_min(self):
+        dut = self._build(method="pdac_min")
+        out = dut.fit_transform(np.array([[2, 4, 1, 3, 5]]))
+        np.testing.assert_array_equal(out, np.array([[4, 6, 5, 1]]))
+        self.assertFalse(dut.is_state_available)
+
+    def test_pdac_max(self):
+        dut = self._build(method="pdac_max")
+        out = dut.fit_transform(np.array([[2, 4, 1, 3, 5]]))
+        np.testing.assert_array_equal(out, np.array([[10, 0, 5, 1]]))
+
+    def test_pdac_transform_without_fit(self):
+        dut = self._build(method="pdac_min")
+        out = dut.transform(np.array([[2, 4, 1, 3, 5]]))
+        np.testing.assert_array_equal(out, np.array([[4, 6, 5, 1]]))
+
+    def test_pdac_fit_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "stateless"):
+            self._build(method="pdac_min").fit(self.dummy_frames)
+
+    # --- unified calculation: output shape and stored method name
+    def test_fit_transform_shape_all_methods(self):
+        # t-SNE needs perplexity < n_samples, the default of 30 is too large for 20 samples
+        params = {FeatureTargets.Tsne: SettingsTSNE(perplexity=5.0)}
+        for method in FeatureTargets:
+            if method.value.startswith("pdac"):
+                continue  # stateless, see PDAC tests
+            with self.subTest(method=method):
+                dut = self._build(method=method, params=params.get(method))
+                out = dut.fit_transform(self.dummy_frames)
+                self.assertEqual(out.shape, (20, 3))
+                self.assertTrue(dut.is_state_available)
+                self.assertEqual(dut.fe_method, method.value)
+
+    def test_fit_then_transform(self):
+        dut = self._build(num_features=2, method="pca_arpack")
+        dut.fit(self.dummy_frames)
+        self.assertEqual(dut.fe_method, "pca_arpack")
+        self.assertEqual(dut.transform(self.dummy_frames).shape, (20, 2))
+
+    # --- method-specific parameters and random state
+    def test_umap_defaults_without_params(self):
+        model = self._build(method="umap")._create_umap()
+        self.assertEqual((model.n_neighbors, model.min_dist, model.n_jobs), (15, 0.1, 1))
+
+    def test_umap_params_from_settings(self):
+        dut = self._build(method="umap", params=SettingsUMAP(n_neighbors=7, min_dist=0.3, n_jobs=2))
+        model = dut._create_umap()
+        self.assertEqual((model.n_neighbors, model.min_dist, model.n_jobs), (7, 0.3, 2))
+
+    def test_tsne_defaults_without_params(self):
+        model = self._build(method="tsne")._create_tsne()
+        self.assertEqual(
+            (model.perplexity, model.learning_rate, model.init, model.n_jobs), (30.0, "auto", "pca", 1)
+        )
+
+    def test_tsne_params_from_settings(self):
+        model = self._build_tsne(
+            perplexity=7.0, learning_rate=100.0, init="random", n_jobs=2
+        )._create_tsne()
+        self.assertEqual(
+            (model.perplexity, model.learning_rate, model.init, model.n_jobs), (7.0, 100.0, "random", 2)
+        )
+
+    def test_random_state_from_settings(self):
+        out0 = self._build(method="ica", random_state=1).fit_transform(self.dummy_frames)
+        out1 = self._build(method="ica", random_state=1).fit_transform(self.dummy_frames)
+        np.testing.assert_allclose(out0, out1)
+
+    # --- t-SNE
     def test_tsne_fit_state(self):
-        """Test that fit_tsne stores a fitted t-SNE model."""
-        self.dut.fit_tsne(
-            self.dummy_frames,
-            perplexity=5.0,
-            random_state=42,
-        )
+        """Test that fit() stores a fitted t-SNE model."""
+        dut = self._build_tsne()
+        dut.fit(self.dummy_frames)
 
-        self.assertTrue(self.dut.is_state_available)
-        self.assertEqual(self.dut.fe_method, "tsne")
-        self.assertIsInstance(self.dut._model, TSNE)
-        self.assertTrue(hasattr(self.dut._model, "embedding_"))
-        self.assertEqual(self.dut._model.embedding_.shape, (20, 3))
+        self.assertTrue(dut.is_state_available)
+        self.assertEqual(dut.fe_method, "tsne")
+        self.assertIsInstance(dut._model, TSNE)
+        self.assertTrue(hasattr(dut._model, "embedding_"))
+        self.assertEqual(dut._model.embedding_.shape, (20, 3))
 
     def test_tsne_auto_uses_barnes_hut_for_three_dimensions(self):
-        """Test that auto selects Barnes-Hut for fewer than four dimensions."""
-        self.dut.fit_tsne(
-            self.dummy_frames,
-            perplexity=5.0,
-            method="auto",
-        )
-
-        self.assertEqual(self.dut._model.method, "barnes_hut")
+        dut = self._build_tsne(num_features=3, method="auto")
+        dut.fit(self.dummy_frames)
+        self.assertEqual(dut._model.method, "barnes_hut")
 
     def test_tsne_auto_uses_exact_for_four_dimensions(self):
-        """Test that auto selects exact t-SNE for four-dimensional output."""
-        settings = SettingsFeature(num_features=4)
-        dut = FeatureExtraction(settings=settings)
-
-        out_tsne = dut.fit_transform_tsne(
-            self.dummy_frames,
-            perplexity=5.0,
-            method="auto",
-        )
+        dut = self._build_tsne(num_features=4, method="auto")
+        out_tsne = dut.fit_transform(self.dummy_frames)
 
         self.assertEqual(out_tsne.shape, (20, 4))
         self.assertEqual(dut._model.method, "exact")
         self.assertEqual(dut.fe_method, "tsne")
 
     def test_tsne_rejects_barnes_hut_for_four_dimensions(self):
-        """Test that Barnes-Hut rejects four-dimensional output."""
-        settings = SettingsFeature(num_features=4)
-        dut = FeatureExtraction(settings=settings)
-
-        with self.assertRaisesRegex(
-            ValueError,
-            "does not support n_components=4",
-        ):
-            dut.fit_tsne(
-                self.dummy_frames,
-                perplexity=5.0,
-                method="barnes_hut",
-            )
+        dut = self._build_tsne(num_features=4, method="barnes_hut")
+        with self.assertRaisesRegex(ValueError, "does not support n_components=4"):
+            dut.fit(self.dummy_frames)
 
     def test_tsne_transform_is_not_supported(self):
-        """Test that transform is unavailable for a fitted t-SNE model."""
-        self.dut.fit_tsne(
-            self.dummy_frames,
-            perplexity=5.0,
-        )
+        dut = self._build_tsne()
+        dut.fit(self.dummy_frames)
 
-        with self.assertRaisesRegex(
-            TypeError,
-            r"does not provide a transform\(\.\.\.\) method",
-        ):
-            self.dut.transform(self.dummy_frames)
+        with self.assertRaisesRegex(TypeError, r"does not provide a transform\(\.\.\.\) method"):
+            dut.transform(self.dummy_frames)
 
+    # --- state handling
     def test_transform_without_model(self):
-        """Test that transform raises if no fitted model is available."""
         with self.assertRaisesRegex(RuntimeError, "No fitted model available"):
             self.dut.transform(self.dummy_frames)
 
     def test_export_and_load_state(self):
         """Test saving/loading a model via joblib and reusing it through transform."""
-        out_original = self.dut.fit_transform_pca_full(self.dummy_frames)
+        out_original = self.dut.fit_transform(self.dummy_frames)
 
         with tempfile.TemporaryDirectory() as tmpdirname:
             save_path = os.path.join(tmpdirname, "test_model")
@@ -176,34 +226,27 @@ class FeatExtractionTest(unittest.TestCase):
 
     def test_export_and_load_tsne_state(self):
         """Test saving and loading a fitted t-SNE model via joblib."""
-        out_original = self.dut.fit_transform_tsne(
-            self.dummy_frames,
-            perplexity=5.0,
-            random_state=42,
-        )
+        dut = self._build_tsne()
+        out_original = dut.fit_transform(self.dummy_frames)
 
         with tempfile.TemporaryDirectory() as tmpdirname:
             save_path = os.path.join(tmpdirname, "test_tsne_model")
 
-            self.dut.export_state(save_path)
+            dut.export_state(save_path)
             self.assertTrue(os.path.exists(save_path + ".joblib"))
 
             loaded_model = joblib.load(save_path + ".joblib")
 
-            new_dut = FeatureExtraction(settings=self.settings)
+            new_dut = self._build_tsne()
             new_dut.load_state(loaded_model, fe_method_name="tsne")
 
             self.assertTrue(new_dut.is_state_available)
             self.assertEqual(new_dut.fe_method, "tsne")
             self.assertIsInstance(new_dut._model, TSNE)
 
-            np.testing.assert_array_almost_equal(
-                out_original,
-                new_dut._model.embedding_,
-            )
+            np.testing.assert_array_almost_equal(out_original, new_dut._model.embedding_)
 
     def test_export_state_without_model(self):
-        """Test that exporting without a fitted model raises RuntimeError."""
         with tempfile.TemporaryDirectory() as tmpdirname:
             save_path = os.path.join(tmpdirname, "fail_model")
 
@@ -211,40 +254,25 @@ class FeatExtractionTest(unittest.TestCase):
                 self.dut.export_state(save_path)
 
     def test_load_state_rejects_wrong_type(self):
-        """Test that load_state rejects unsupported model types."""
         with self.assertRaisesRegex(
-            TypeError,
-            "state_to_load must be a fitted PCA, UMAP, or FastICA model",
+            TypeError, "state_to_load must be a fitted PCA, UMAP, or FastICA model"
         ):
             self.dut.load_state("not_a_model", fe_method_name="pca_full")
 
     def test_load_state_rejects_unfitted_pca(self):
-        """Test that load_state rejects an unfitted PCA model."""
         unfitted_pca = PCA(n_components=3, svd_solver="full")
 
-        with self.assertRaisesRegex(
-            ValueError,
-            "PCA state_to_load is not fitted",
-        ):
+        with self.assertRaisesRegex(ValueError, "PCA state_to_load is not fitted"):
             self.dut.load_state(unfitted_pca, fe_method_name="pca_full")
 
     def test_load_state_rejects_unfitted_tsne(self):
-        """Test that load_state rejects an unfitted t-SNE model."""
-        unfitted_tsne = TSNE(
-            n_components=3,
-            perplexity=5.0,
-            random_state=42,
-        )
+        unfitted_tsne = TSNE(n_components=3, perplexity=5.0, random_state=42)
 
-        with self.assertRaisesRegex(
-            ValueError,
-            "TSNE state_to_load is not fitted",
-        ):
+        with self.assertRaisesRegex(ValueError, "TSNE state_to_load is not fitted"):
             self.dut.load_state(unfitted_tsne, fe_method_name="tsne")
 
     def test_erase_state(self):
-        """Test that erase_state clears the stored model and method."""
-        self.dut.fit_pca_full(self.dummy_frames)
+        self.dut.fit(self.dummy_frames)
 
         self.assertTrue(self.dut.is_state_available)
         self.assertEqual(self.dut.fe_method, "pca_full")
@@ -255,113 +283,49 @@ class FeatExtractionTest(unittest.TestCase):
         self.assertIsNone(self.dut.fe_method)
 
     def test_erase_tsne_state(self):
-        """Test that erase_state clears a fitted t-SNE model."""
-        self.dut.fit_tsne(
-            self.dummy_frames,
-            perplexity=5.0,
-        )
+        dut = self._build_tsne()
+        dut.fit(self.dummy_frames)
 
-        self.assertTrue(self.dut.is_state_available)
-        self.assertEqual(self.dut.fe_method, "tsne")
+        self.assertTrue(dut.is_state_available)
+        self.assertEqual(dut.fe_method, "tsne")
 
-        self.dut.erase_state()
+        dut.erase_state()
 
-        self.assertFalse(self.dut.is_state_available)
-        self.assertIsNone(self.dut.fe_method)
+        self.assertFalse(dut.is_state_available)
+        self.assertIsNone(dut.fe_method)
+
+    def test_refit_with_same_method(self):
+        """Fitting again with the same method replaces the stored model."""
+        self.dut.fit(self.dummy_frames)
+        first = self.dut._model
+        self.dut.fit(self.dummy_frames)
+        self.assertIsNot(self.dut._model, first)
 
     def test_load_state_conflict_with_existing_model(self):
-        self.dut.fit_pca_full(self.dummy_frames)
+        self.dut.fit(self.dummy_frames)
         loaded_umap = UMAP().fit(self.dummy_frames)
 
         with self.assertRaises(RuntimeError):
             self.dut.load_state(loaded_umap, fe_method_name="umap")
 
     def test_load_tsne_state_conflict_with_existing_model(self):
-        """Test that a t-SNE model cannot replace a different active state."""
-        self.dut.fit_pca_full(self.dummy_frames)
-
-        loaded_tsne = TSNE(
-            n_components=3,
-            perplexity=5.0,
-            random_state=42,
-        ).fit(self.dummy_frames)
+        self.dut.fit(self.dummy_frames)
+        loaded_tsne = TSNE(n_components=3, perplexity=5.0, random_state=42).fit(self.dummy_frames)
 
         with self.assertRaises(RuntimeError):
             self.dut.load_state(loaded_tsne, fe_method_name="tsne")
 
-    def test_state_management_and_conflicts(self):
-        """Test state saving, erasing, and conflict logic for all trainable methods."""
-        self.assertFalse(self.dut.is_state_available)
-        self.assertIsNone(self.dut.fe_method)
-
-        # PCA full
-        self.dut.fit_pca_full(self.dummy_frames)
-
-        self.assertTrue(self.dut.is_state_available)
-        self.assertEqual(self.dut.fe_method, "pca_full")
-
-        with self.assertRaises(RuntimeError):
-            self.dut.fit_pca_custom(
-                self.dummy_frames,
-                svd_solver_mode="arpack",
-            )
-
-        self.dut.erase_state()
-        self.assertFalse(self.dut.is_state_available)
-
-        # PCA custom
-        self.dut.fit_pca_custom(
-            self.dummy_frames,
-            svd_solver_mode="arpack",
-        )
-
-        self.assertTrue(self.dut.is_state_available)
-        self.assertEqual(self.dut.fe_method, "pca_arpack")
-
-        with self.assertRaises(RuntimeError):
-            self.dut.fit_umap(self.dummy_frames)
-
-        self.dut.erase_state()
-        self.assertFalse(self.dut.is_state_available)
-
-        # UMAP
-        self.dut.fit_umap(self.dummy_frames)
-
-        self.assertTrue(self.dut.is_state_available)
+    def test_fit_conflicts_with_loaded_state_of_other_method(self):
+        """A loaded model of another method blocks fit() until erase_state() is called."""
+        self.dut.load_state(UMAP(n_neighbors=5).fit(self.dummy_frames), fe_method_name="umap")
         self.assertEqual(self.dut.fe_method, "umap")
 
         with self.assertRaises(RuntimeError):
-            self.dut.fit_ica(self.dummy_frames)
+            self.dut.fit(self.dummy_frames)
 
         self.dut.erase_state()
-        self.assertFalse(self.dut.is_state_available)
-
-        # ICA
-        self.dut.fit_ica(self.dummy_frames)
-
-        self.assertTrue(self.dut.is_state_available)
-        self.assertEqual(self.dut.fe_method, "ica")
-
-        with self.assertRaises(RuntimeError):
-            self.dut.fit_tsne(
-                self.dummy_frames,
-                perplexity=5.0,
-            )
-
-        self.dut.erase_state()
-        self.assertFalse(self.dut.is_state_available)
-
-        # t-SNE
-        self.dut.fit_tsne(
-            self.dummy_frames,
-            perplexity=5.0,
-        )
-
-        self.assertTrue(self.dut.is_state_available)
-        self.assertEqual(self.dut.fe_method, "tsne")
-
-        with self.assertRaises(RuntimeError):
-            self.dut.fit_pca_full(self.dummy_frames)
+        self.dut.fit(self.dummy_frames)
+        self.assertEqual(self.dut.fe_method, "pca_full")
 
 
 if __name__ == "__main__":
