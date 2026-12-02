@@ -1,5 +1,12 @@
 from .cluster import Clustering, DefaultSettingsCluster, SettingsCluster
-from .fex import DefaultSettingsFeature, FeatureExtraction, SettingsFeature
+from .fex import (
+    DefaultSettingsFeature,
+    FeatureExtraction,
+    FeatureTargets,
+    SettingsFeature,
+    SettingsTSNE,
+    SettingsUMAP,
+)
 
 __all__ = [
     "Clustering",
@@ -7,5 +14,8 @@ __all__ = [
     "SettingsCluster",
     "DefaultSettingsFeature",
     "FeatureExtraction",
+    "FeatureTargets",
     "SettingsFeature",
+    "SettingsTSNE",
+    "SettingsUMAP",
 ]

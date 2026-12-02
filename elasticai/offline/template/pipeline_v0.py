@@ -10,9 +10,9 @@ from elasticai.offline.analog.adc import SuccessiveApproximation as ADC0
 from elasticai.offline.analog.amplifier import PreAmp, SettingsAMP
 from elasticai.offline.ml import (
     Clustering,
+    DefaultSettingsFeature,
     FeatureExtraction,
     SettingsCluster,
-    SettingsFeature,
 )
 from elasticai.offline.pipeline import PipelineCMD
 from elasticai.offline.postprocessing import calc_spike_ticks
@@ -90,8 +90,8 @@ class SettingsPipe:
             dt_offset=0.1e-3,
             f_filt=[200.0, 2000.0],
         )
-        # --- Options for MachineLearning Part
-        self.SettingsFE = SettingsFeature()
+        # --- Options for Machine Learning Part
+        self.SettingsFE = DefaultSettingsFeature
         self.SettingsCL = SettingsCluster(type="kMeans", no_cluster=3)
 
 
@@ -185,7 +185,7 @@ class PipelineV0(PipelineCMD):
         if frames.num_samples == 0:
             features = np.zeros((1,))
         else:
-            features = self.__fe.fit_transform_pca_full(frames.data)
+            features = self.__fe.fit_transform(frames.data)
             frames.label = self.__cl.init(features)
 
         data["features"] = features
