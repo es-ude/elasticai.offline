@@ -124,10 +124,10 @@ class TestHelpFunction(unittest.TestCase):
 
 class TestPathTemplate(unittest.TestCase):
     def test_get_path_to_project_wo_ref(self):
-        ref = ["elasticai", "offline"]
-        chck = get_path_to_project().as_posix()
-        rslt = [True for key in ref if key in chck]
-        self.assertTrue(sum(rslt) == 2)
+        chck = get_path_to_project()
+        self.assertTrue(chck.is_absolute())
+        self.assertTrue((chck / "pyproject.toml").exists())
+        self.assertTrue((chck / "elasticai").is_dir())
 
     def test_get_path_to_project_with_ref(self):
         chck = get_path_to_project(new_folder="test").as_posix()

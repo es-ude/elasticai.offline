@@ -53,7 +53,7 @@ def select_process_pipeline(object_dataloader, object_pipeline, sets_load_data: 
     """
     logger = getLogger(__name__)
     # ----- Preparation: Module calling -----
-    logger.info("Running framework for end-to-end neural signal processing (DeNSPP)")
+    logger.info("Running framework for end-to-end neural signal processing (elasticAI.offline)")
     logger.info("Step #1: Loading data")
     logger.info("==================================================================")
 
@@ -99,7 +99,7 @@ def select_process_merge(
     :return:                        None
     """
     logger = getLogger(__name__)
-    logger.info("Running framework for end-to-end neural signal processing (DeNSPP)")
+    logger.info("Running framework for end-to-end neural signal processing (elasticAI.offline)")
     logger.info("Building datasets from transient data")
 
     # ---- Merging spike frames from several files to one file

@@ -47,7 +47,7 @@ The Python folder contains the following folder structure using ``init_project_f
     ├── data                # Include transient data (only local)
     ├── dataset             # Include datasets for DNN training (only local)
     ├── runs                # Saving all results from analysis (only local)
-    ├── src                 # Contains new function which can be added to the DeNSPP.offline repo (with tests)
+    ├── src                 # Contains new function which can be added to the elasticAI.offline repo (with tests)
     ├── src_dnn             # Contains functions for training deep neural networks which are not in package 
     ├── src_pipe            # Contains functions for data analysis which are not in package
     ├── access_cloud.json   # Json file with information for cloud access 
@@ -60,7 +60,7 @@ The marked folders with "only local" will only be saved on your computer. It not
 ## Data File Structure
 
 In order to load transient data into the pipeline, there are two possibilities. You can share your data via:
-1. OwnCloud applicatins (e.g. sciebo, ...) with defining the sharing link into the `access_cloud.yaml` in the project main folder
+1. OwnCloud applicatins (e.g. sciebo, ...) with defining the sharing link into the `access_cloud.json` in the project main folder
 2. Saving the data locally by defining the path in the `Config_PipelineData.yaml` file (example later). If the API will not be find locally, then it tries to get it from remote. Otherwise an `FileNotFoundError` exception raises.
 
 In both cases, you need a two-level file structure which is shown below. Each folder depends on the used experiment and the used hardware and data handler.
@@ -95,7 +95,7 @@ If you want to load a file, please change the entries in the `Config_PipelineDat
 - `data_case`: Index for which experimental folder from `data_set` should be used (only number) (opt.)
 - `data_point`: Index for which file should be used
 
-Important, each new data structure needs a data handler for loading these data into the pipeline. Therefore, please add a new function in `src_neuro/call-spike.py` or create a similar file.
+Important, each new data structure needs a data handler for loading these data into the pipeline. Therefore, please add a new function in `src_pipe/call_data.py` or create a similar file.
 
 ## Citation / Documentation
 If you want to understand what is the idea behind this framework, please have a look on the corresponding [paper](https://doi.org/10.1515/cdbme-2023-1118).
