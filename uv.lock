@@ -735,7 +735,7 @@ wheels = [
 [[package]]
 name = "elasticai-creator"
 version = "0.68.0"
-source = { git = "https://github.com/es-ude/elastic-ai.creator.git?branch=main#c1b849a5d5a4eb2678eb788e0c7a36fdb5c82d9d" }
+source = { git = "https://github.com/es-ude/elastic-ai.creator.git?branch=main#338c4d4dd3fed30f0dc1daba6baccdaeda1a3289" }
 dependencies = [
     { name = "cocotb" },
     { name = "numpy" },
@@ -746,8 +746,8 @@ dependencies = [
 
 [[package]]
 name = "elasticai-explorer"
-version = "0.1.1"
-source = { git = "https://github.com/es-ude/elastic-ai.explorer.git?branch=main#43ebb47b2315d9a7e3b4c4ef9fd4f9c4af1c39ea" }
+version = "0.1.2.dev4+gc248f154d"
+source = { git = "https://github.com/es-ude/elastic-ai.explorer.git?branch=main#c248f154d0cb91a8528480012aac844f0eab65e4" }
 dependencies = [
     { name = "elasticai-preprocessor" },
     { name = "fabric" },

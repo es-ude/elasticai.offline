@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import optuna
 from elasticai.explorer.hw_nas import hw_nas, reconstruct_model_from_json
-from elasticai.explorer.hw_nas.estimators import ParamEstimator, TrainMetricsEstimator
+from elasticai.explorer.hw_nas.estimators import FLOPsEstimator, ParamEstimator, TrainMetricsEstimator
 from elasticai.explorer.hw_nas.hw_nas import (
     ExhaustiveGridSampler,
     HWNASParameters,
@@ -22,7 +22,7 @@ from elasticai.explorer.hw_nas.hw_nas import (
 from elasticai.explorer.hw_nas.optimization_criteria import OptimizationCriteria
 from elasticai.explorer.training.data import DatasetSpecification
 from elasticai.explorer.training.trainer import SupervisedTrainer, accuracy_fn
-from torch import Tensor, argmax, from_numpy, nn
+from torch import Tensor, argmax, from_numpy, nn, unflatten
 from torch.utils.data import Dataset
 
 from elasticai.offline import get_path_to_project
@@ -233,7 +233,7 @@ class ExploreClassifier:
         :return:                Path to the folder containing results
         """
         path2temp = self._init_folders()
-        if "grid" in type(sampler).__name__:
+        if "grid" in type(sampler).__name__.lower():
             self._sets_exp.num_trials_search = self.get_number_configurations
         self._logger.info("Using computing device: %s", self._device)
         self._logger.info(
@@ -261,15 +261,15 @@ class ExploreClassifier:
             weight=1.0,
         )
         criteria.register_objective(
+            estimator=FLOPsEstimator(unflatten(dataset.dataset[0][0].to(self._device), 0, sizes=(1, -1))),
+            transform=None,
+            weight=0.0,
+        )
+        criteria.register_objective(
             estimator=ParamEstimator(),
             transform=None,
             weight=0.0,
         )
-        # criteria.register_objective(
-        #    estimator=FLOPsEstimator(),
-        #    transform=None,
-        #    weight=0.0,
-        # )
 
         if not hasattr(self, "_search_space"):
             raise RuntimeError("Explorer did not find a valid search space.")
