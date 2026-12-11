@@ -6,11 +6,12 @@ from dataclasses import asdict
 from datetime import datetime
 from logging import Logger, getLogger
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import matplotlib.pyplot as plt
 import numpy as np
 import optuna
+from elasticai.explorer import TrainingMetric
 from elasticai.explorer.hw_nas import hw_nas, reconstruct_model_from_json
 from elasticai.explorer.hw_nas.estimators import FLOPsEstimator, ParamEstimator, TrainMetricsEstimator
 from elasticai.explorer.hw_nas.hw_nas import (
@@ -21,8 +22,8 @@ from elasticai.explorer.hw_nas.hw_nas import (
 )
 from elasticai.explorer.hw_nas.optimization_criteria import OptimizationCriteria
 from elasticai.explorer.training.data import DatasetSpecification
-from elasticai.explorer.training.trainer import SupervisedTrainer, accuracy_fn
-from torch import Tensor, argmax, from_numpy, nn, unflatten
+from elasticai.explorer.training.trainer import SupervisedTrainer
+from torch import Tensor, argmax, from_numpy, nn
 from torch.utils.data import Dataset
 
 from elasticai.offline import get_path_to_project
@@ -68,6 +69,42 @@ class DatasetClassifierExplorer(Dataset):
 
     def __getitem__(self, index: int) -> tuple[Tensor, Tensor]:
         return self.data[index], self.labels[index]
+
+
+CriteriaBuilder = Callable[[SupervisedTrainer, SettingsExplorer], OptimizationCriteria]
+
+
+def build_default_criteria(
+    trainer: SupervisedTrainer, settings: SettingsExplorer
+) -> OptimizationCriteria:
+    """Building the default optimization criteria for the search: the accuracy is optimized,
+    FLOPs and number of parameters are only logged (weight = 0.0)
+    :param trainer:     Trainer used for estimating the training metrics of a model candidate
+    :param settings:    Settings of the explorer
+    :return:            Optimization criteria for the search
+    """
+    criteria = OptimizationCriteria()
+    criteria.register_objective(
+        estimator=TrainMetricsEstimator(
+            trainer=trainer,
+            metric_name=TrainingMetric.ACCURACY,
+            n_estimation_epochs=settings.num_epochs_trial,
+            learning_rate=settings.learning_rate,
+        ),
+        transform=None,
+        weight=1.0,
+    )
+    criteria.register_objective(
+        estimator=FLOPsEstimator(),
+        transform=None,
+        weight=0.0,
+    )
+    criteria.register_objective(
+        estimator=ParamEstimator(),
+        transform=None,
+        weight=0.0,
+    )
+    return criteria
 
 
 class ExploreClassifier:
@@ -223,11 +260,13 @@ class ExploreClassifier:
     def run_search(
         self,
         dataset: DatasetSpecification,
+        build_criteria: CriteriaBuilder,
         sampler: optuna.samplers.BaseSampler = ExhaustiveGridSampler(),
         loss_fn=nn.CrossEntropyLoss(),
     ) -> Path:
         """Executing the search space for finding the best performing model
         :param dataset:         Dataset used for the search
+        :param build_criteria:  Function building the optimization criteria, e.g. build_default_criteria
         :param sampler:         Inject the Optuna Sampler for the search space
         :param loss_fn:         Loss function to use for training
         :return:                Path to the folder containing results
@@ -246,30 +285,9 @@ class ExploreClassifier:
             dataset_spec=dataset,
             loss_fn=loss_fn,
             batch_size=self._sets_exp.batch_size,
-            extra_metrics={"accuracy": accuracy_fn},
         )
 
-        criteria = OptimizationCriteria()
-        criteria.register_objective(
-            estimator=TrainMetricsEstimator(
-                trainer=trainer,
-                metric_name="accuracy",
-                n_estimation_epochs=self._sets_exp.num_epochs_trial,
-                learning_rate=self._sets_exp.learning_rate,
-            ),
-            transform=None,
-            weight=1.0,
-        )
-        criteria.register_objective(
-            estimator=FLOPsEstimator(unflatten(dataset.dataset[0][0].to(self._device), 0, sizes=(1, -1))),
-            transform=None,
-            weight=0.0,
-        )
-        criteria.register_objective(
-            estimator=ParamEstimator(),
-            transform=None,
-            weight=0.0,
-        )
+        criteria = build_criteria(trainer, self._sets_exp)
 
         if not hasattr(self, "_search_space"):
             raise RuntimeError("Explorer did not find a valid search space.")
@@ -283,6 +301,7 @@ class ExploreClassifier:
                 top_n_models=self._sets_exp.num_best_models,
                 count_only_completed_trials=False,
             ),
+            direction=self._sets_exp.optimization,
         )
         if not top_models:
             raise RuntimeError("Explorer did not find a valid model.")

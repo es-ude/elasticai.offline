@@ -735,7 +735,7 @@ wheels = [
 [[package]]
 name = "elasticai-creator"
 version = "0.68.0"
-source = { git = "https://github.com/es-ude/elastic-ai.creator.git?branch=main#338c4d4dd3fed30f0dc1daba6baccdaeda1a3289" }
+source = { git = "https://github.com/es-ude/elastic-ai.creator.git?branch=main#5acf7dc3afe5bb9de826ccc34524821d0fc58650" }
 dependencies = [
     { name = "cocotb" },
     { name = "numpy" },
@@ -746,8 +746,8 @@ dependencies = [
 
 [[package]]
 name = "elasticai-explorer"
-version = "0.1.2.dev4+gc248f154d"
-source = { git = "https://github.com/es-ude/elastic-ai.explorer.git?branch=main#c248f154d0cb91a8528480012aac844f0eab65e4" }
+version = "0.1.2.dev6+g58a29939c"
+source = { git = "https://github.com/es-ude/elastic-ai.explorer.git?branch=add-estimators#58a29939c5df0d2829a7e319ef984c8c74f6413a" }
 dependencies = [
     { name = "elasticai-preprocessor" },
     { name = "fabric" },
@@ -830,7 +830,7 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "elasticai-creator", git = "https://github.com/es-ude/elastic-ai.creator.git?branch=main" },
-    { name = "elasticai-explorer", git = "https://github.com/es-ude/elastic-ai.explorer.git?branch=main" },
+    { name = "elasticai-explorer", git = "https://github.com/es-ude/elastic-ai.explorer.git?branch=add-estimators" },
     { name = "elasticai-preprocessor", git = "https://github.com/es-ude/elasticai.preprocessor.git?branch=main" },
     { name = "h5py", specifier = ">=3.16.0" },
     { name = "matplotlib", specifier = ">=3.9.2" },

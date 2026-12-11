@@ -2,18 +2,26 @@ import shutil
 from copy import deepcopy
 from os import remove
 from pathlib import Path
+from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 import torch
+from elasticai.explorer.hw_nas.hw_nas import SearchOptimization
+from elasticai.explorer.hw_nas.optimization_criteria import OptimizationCriteria
+from elasticai.explorer.training.data import DatasetSpecification
 from optuna.samplers import RandomSampler
 
 from elasticai.offline import get_path_to_project
 
 from .explorer import (
+    DatasetClassifierExplorer,
     DefaultSettingsExplorer,
     DefaultSettingsSearchSpace,
     ExploreClassifier,
     SettingsExplorer,
+    build_default_criteria,
+    hw_nas,
 )
 
 
@@ -111,6 +119,56 @@ def test_prepare_data_reducing(sets: SettingsExplorer, path2temp: Path) -> None:
     assert data.split_seed == sets.seed
 
 
+def test_build_default_criteria(sets: SettingsExplorer) -> None:
+    trainer = MagicMock()
+    criteria = build_default_criteria(trainer, sets)
+
+    estimators = criteria.get_estimators()
+    assert [est.metric_name for est in estimators] == [
+        "accuracy",
+        "flops_estimate",
+        "parameter_count_estimate",
+    ]
+    assert [[obj.weight for obj in criteria.get_objectives(est)] for est in estimators] == [
+        [1.0],
+        [0.0],
+        [0.0],
+    ]
+    assert estimators[0].trainer is trainer
+    assert estimators[0].n_estimation_epochs == sets.num_epochs_trial
+    assert estimators[0].learning_rate == sets.learning_rate
+
+
+@pytest.mark.parametrize("direction", [SearchOptimization.MAXIMIZE, SearchOptimization.MINIMIZE])
+def test_run_search_uses_injected_criteria(
+    sets: SettingsExplorer,
+    path2temp: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    direction: SearchOptimization,
+) -> None:
+    sets.optimization = direction.value
+    dut = ExploreClassifier(settings=sets, path2config=path2temp)
+    dut._search_space = deepcopy(DefaultSettingsSearchSpace)
+    data = DatasetSpecification(
+        dataset=DatasetClassifierExplorer(
+            data=np.zeros((20, 8), dtype=np.float32), labels=np.zeros(20, dtype=np.int64)
+        )
+    )
+    criteria = OptimizationCriteria()
+    build_criteria = MagicMock(return_value=criteria)
+    search = MagicMock(return_value=([], [], []))
+    monkeypatch.setattr(hw_nas, "search", search)
+    monkeypatch.setattr(dut, "_init_folders", lambda: path2temp)
+
+    with pytest.raises(RuntimeError, match="valid model"):
+        dut.run_search(dataset=data, build_criteria=build_criteria, sampler=RandomSampler())
+
+    build_criteria.assert_called_once()
+    assert build_criteria.call_args.args[1] is dut._sets_exp
+    assert search.call_args.kwargs["optimization_criteria"] is criteria
+    assert search.call_args.kwargs["direction"] == direction
+
+
 @pytest.mark.slow
 def test_run_search_without_search_space(sets: SettingsExplorer, path2temp: Path) -> None:
     sets.num_data_samples = 1024
@@ -122,6 +180,7 @@ def test_run_search_without_search_space(sets: SettingsExplorer, path2temp: Path
     with pytest.raises(RuntimeError):
         dut.run_search(
             dataset=data,
+            build_criteria=build_default_criteria,
             sampler=RandomSampler(),
             loss_fn=torch.nn.CrossEntropyLoss(),
         )
@@ -141,6 +200,7 @@ def test_run_search_with_search_space(sets: SettingsExplorer, path2temp: Path) -
 
     dut.run_search(
         dataset=data,
+        build_criteria=build_default_criteria,
         sampler=RandomSampler(),
         loss_fn=torch.nn.CrossEntropyLoss(),
     )
@@ -162,6 +222,7 @@ def test_run_full(sets: SettingsExplorer, path2temp: Path) -> None:
 
     path2temp = dut.run_search(
         dataset=data,
+        build_criteria=build_default_criteria,
         sampler=RandomSampler(),
         loss_fn=torch.nn.CrossEntropyLoss(),
     )

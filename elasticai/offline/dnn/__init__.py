@@ -13,6 +13,7 @@ from .explorer import (
     SettingsExplorer,
     SettingsSearchSpace,
     TrainingsDevice,
+    build_default_criteria,
 )
 from .model_library import CellLibrary, ModelLibrary
 
@@ -30,6 +31,7 @@ __all__ = [
     "SettingsExplorer",
     "DefaultSettingsExplorer",
     "ExploreClassifier",
+    "build_default_criteria",
     "TrainingsDevice",
     "SettingsSearchSpace",
     "DefaultSettingsSearchSpace",
