@@ -1,6 +1,9 @@
 from .explorer import (
     ExploreClassifier as ExploreClassifier,
 )
+from .explorer import (
+    build_default_criteria as build_default_criteria,
+)
 from .settings import (
     DefaultSettingsExplorer as DefaultSettingsExplorer,
 )
