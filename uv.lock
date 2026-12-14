@@ -11,7 +11,7 @@ resolution-markers = [
 ]
 
 [manifest]
-overrides = [{ name = "triton", marker = "sys_platform == 'never'" }]
+overrides = [{ name = "torch", index = "https://pypi.org/simple" }]
 
 [[package]]
 name = "absl-py"
@@ -842,7 +842,7 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.14.1" },
     { name = "seaborn", specifier = ">=0.13.2" },
     { name = "soundcard", git = "https://github.com/bastibe/SoundCard.git" },
-    { name = "torch" },
+    { name = "torch", index = "https://pypi.org/simple" },
     { name = "torchinfo", specifier = ">=1.8.0" },
     { name = "torchmetrics", specifier = ">=1.0.0" },
     { name = "torchvision" },
@@ -885,12 +885,12 @@ test = [
 
 [[package]]
 name = "elasticai-preprocessor"
-version = "0.2.2.dev2+g3c6337ca5"
-source = { git = "https://github.com/es-ude/elasticai.preprocessor.git?branch=main#3c6337ca5a717a974fe237bad6bfb1bb2c413a82" }
+version = "0.2.3.dev19+gee7a9054b"
+source = { git = "https://github.com/es-ude/elasticai.preprocessor.git?branch=main#ee7a9054bf3f7efa0236400d8669581bf87cf3df" }
 dependencies = [
-    { name = "elasticai-creator" },
     { name = "numpy" },
     { name = "scipy" },
+    { name = "torch" },
 ]
 
 [[package]]
@@ -3449,7 +3449,7 @@ dependencies = [
     { name = "nvidia-nvshmem-cu13", marker = "sys_platform == 'linux'" },
     { name = "setuptools" },
     { name = "sympy" },
-    { name = "triton", marker = "sys_platform == 'never'" },
+    { name = "triton", marker = "sys_platform == 'linux'" },
     { name = "typing-extensions" },
 ]
 wheels = [
@@ -3519,6 +3519,10 @@ wheels = [
 name = "triton"
 version = "3.9.0"
 source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c2/7f/79490a3e16cbda1817f00ad6d05694020f1decb1e063f96e83d1cfd2558d/triton-3.9.0-cp312-abi3-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:5542f4328472fd827dbb1ec43873364c2894682cc3f5d1c74a643762900e243e", size = 263270508, upload-time = "2026-10-27T18:39:01.187Z" },
+    { url = "https://files.pythonhosted.org/packages/3f/c9/af85b25e0d98bd921a7646ad1db1c8746250ee04b8f1595982d29b6283cf/triton-3.9.0-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:5e52ab4e2f1d64f0ac494c9aa723697b793f81a91c4cae4c36608ca0bc4267bf", size = 285674620, upload-time = "2026-10-27T18:28:11.992Z" },
+]
 
 [[package]]
 name = "trove-classifiers"
