@@ -187,9 +187,15 @@ exclude = ["elasticai/offline/template", "elasticai/offline/pipeline", "elastica
 
 [tool.uv]
 default-groups = ["dev", "docs", "test"]
-override-dependencies = ["triton; sys_platform == 'never'"]
+override-dependencies = ["torch"]
+
+[[tool.uv.index]]
+name = "pytorch"
+url = "https://pypi.org/simple"
+explicit = true
 
 [tool.uv.sources]
+torch = { index = "pytorch" }
 elasticai-creator = { git = "https://github.com/es-ude/elastic-ai.creator.git", branch = "main" }
 elasticai-explorer = { git = "https://github.com/es-ude/elastic-ai.explorer.git", branch = "add-estimators" }
 elasticai-preprocessor = { git = "https://github.com/es-ude/elasticai.preprocessor.git", branch = "main" }

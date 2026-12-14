@@ -156,7 +156,7 @@ class PipelineV0(PipelineCMD):
         u_pre = self.__amp.pre_amp_chopper(u_in, np.array(self.__amp.vcm))["out"]
         x_adc = self.__adc.adc_ideal(u_pre)[0]
         # ---- Digital Pre-processing ----
-        x_spk = self.__dsp.forward(x_adc)
+        x_spk = self.__dsp.forward_float(x_adc)
         # ---- Spike detection incl. thresholding ----
         if len(frames_xpos):
             frames = self.__sda.get_frames_from_positions(
